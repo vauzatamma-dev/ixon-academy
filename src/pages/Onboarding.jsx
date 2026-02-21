@@ -3,8 +3,9 @@ import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   ChevronRight, Target, Trophy, Users, BookOpen, Star, CheckCircle,
-  Gamepad2, TrendingUp, Award, Zap
+  Gamepad2, TrendingUp, Zap, Loader2
 } from 'lucide-react'
+import { useAuth } from '../contexts/AuthContext'
 
 const steps = [
   {
@@ -34,11 +35,11 @@ const steps = [
 ]
 
 const roles = [
-  { id: 'jungler', name: 'Jungler', icon: '🦁', color: '#ff2d55' },
-  { id: 'exp', name: 'EXP Lane', icon: '🛡️', color: '#a855f7' },
-  { id: 'mid', name: 'Mid Lane', icon: '⚡', color: '#00f0ff' },
-  { id: 'gold', name: 'Gold Lane', icon: '🎯', color: '#ffd700' },
-  { id: 'roamer', name: 'Roamer', icon: '🌟', color: '#22c55e' }
+  { id: 'jungler', name: 'Jungler', icon: '\u{1F981}', color: '#ff2d55' },
+  { id: 'exp', name: 'EXP Lane', icon: '\u{1F6E1}\uFE0F', color: '#a855f7' },
+  { id: 'mid', name: 'Mid Lane', icon: '\u26A1', color: '#00f0ff' },
+  { id: 'gold', name: 'Gold Lane', icon: '\u{1F3AF}', color: '#ffd700' },
+  { id: 'roamer', name: 'Roamer', icon: '\u{1F31F}', color: '#22c55e' }
 ]
 
 const ranks = [
@@ -48,7 +49,7 @@ const ranks = [
   { id: 'mythic', name: 'Mythic+', level: 'Expert' }
 ]
 
-const goals = [
+const goalOptions = [
   { id: 'rank', label: 'Push rank ke tier lebih tinggi', icon: Trophy },
   { id: 'mechanics', label: 'Improve mechanical skill', icon: Gamepad2 },
   { id: 'macro', label: 'Better game sense & macro', icon: Target },
@@ -73,7 +74,9 @@ const assessmentQuestions = [
 
 export default function Onboarding() {
   const navigate = useNavigate()
+  const { updateProfile, profile, user } = useAuth()
   const [currentStep, setCurrentStep] = useState(0)
+  const [saving, setSaving] = useState(false)
   const [formData, setFormData] = useState({
     ign: '',
     role: null,
@@ -82,19 +85,40 @@ export default function Onboarding() {
     assessmentAnswers: []
   })
 
-  const handleNext = () => {
+  // If not logged in, redirect to login
+  if (!user) {
+    navigate('/login', { replace: true })
+    return null
+  }
+
+  // If onboarding already complete, go to dashboard
+  if (profile?.onboarding_complete) {
+    navigate('/dashboard', { replace: true })
+    return null
+  }
+
+  const handleNext = async () => {
     if (currentStep < steps.length - 1) {
       setCurrentStep(currentStep + 1)
     } else {
-      // Save onboarding data to localStorage
-      localStorage.setItem('ixon_onboarding_complete', 'true')
-      localStorage.setItem('ixon_user_profile', JSON.stringify(formData))
+      // Save to Supabase
+      setSaving(true)
+      await updateProfile({
+        nickname: formData.ign,
+        game_role: formData.role,
+        game_rank: formData.rank,
+        goals: formData.goals,
+        onboarding_complete: true,
+      })
+      setSaving(false)
       navigate('/dashboard')
     }
   }
 
-  const handleSkip = () => {
-    localStorage.setItem('ixon_onboarding_complete', 'true')
+  const handleSkip = async () => {
+    setSaving(true)
+    await updateProfile({ onboarding_complete: true })
+    setSaving(false)
     navigate('/dashboard')
   }
 
@@ -145,6 +169,7 @@ export default function Onboarding() {
             </span>
             <button
               onClick={handleSkip}
+              disabled={saving}
               className="font-rajdhani"
               style={{
                 background: 'none', border: 'none', color: '#8888a8', fontSize: 12,
@@ -333,7 +358,7 @@ export default function Onboarding() {
                   Pilih minimal 1 goal (bisa lebih dari 1)
                 </p>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {goals.map(goal => {
+                  {goalOptions.map(goal => {
                     const isSelected = formData.goals.includes(goal.id)
                     return (
                       <button
@@ -384,17 +409,19 @@ export default function Onboarding() {
             {/* Next Button */}
             <button
               onClick={handleNext}
-              disabled={!canProceed()}
+              disabled={!canProceed() || saving}
               className="font-rajdhani"
               style={{
                 width: '100%', marginTop: 32, padding: '14px', borderRadius: 8, border: 'none',
                 background: canProceed() ? 'linear-gradient(135deg, #00f0ff, #0088cc)' : 'rgba(255,255,255,0.05)',
                 color: canProceed() ? '#000' : '#555570',
                 fontSize: 14, fontWeight: 700, textTransform: 'uppercase',
-                cursor: canProceed() ? 'pointer' : 'not-allowed',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8
+                cursor: canProceed() && !saving ? 'pointer' : 'not-allowed',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                opacity: saving ? 0.7 : 1,
               }}
             >
+              {saving && <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} />}
               {currentStep === steps.length - 1 ? 'Complete Setup' : 'Continue'} <ChevronRight size={18} />
             </button>
           </motion.div>

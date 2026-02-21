@@ -1,75 +1,67 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Shield, User, Mail, Phone, Lock, Eye, EyeOff, CheckCircle, AlertCircle } from 'lucide-react'
+import { Shield, User, Mail, Phone, Lock, Eye, EyeOff, CheckCircle, AlertCircle, Loader2 } from 'lucide-react'
+import { useAuth } from '../contexts/AuthContext'
 
 export default function Auth() {
   const navigate = useNavigate()
-  const [mode, setMode] = useState('login') // login, register, otp, forgot
+  const { signIn, signUp, resetPassword, user, profile } = useAuth()
+  const [mode, setMode] = useState('login') // login, register, forgot
   const [showPassword, setShowPassword] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     phone: '',
     password: '',
-    role: 'user'
   })
-  const [otp, setOtp] = useState(['', '', '', '', '', ''])
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+
+  // If already logged in, redirect
+  if (user && profile) {
+    if (!profile.onboarding_complete) {
+      navigate('/onboarding', { replace: true })
+    } else if (profile.role === 'admin') {
+      navigate('/admin', { replace: true })
+    } else if (profile.role === 'coach') {
+      navigate('/coach', { replace: true })
+    } else {
+      navigate('/dashboard', { replace: true })
+    }
+    return null
+  }
 
   const handleInputChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value })
     setError('')
   }
 
-  const handleOtpChange = (index, value) => {
-    if (value.length <= 1 && /^\d*$/.test(value)) {
-      const newOtp = [...otp]
-      newOtp[index] = value
-      setOtp(newOtp)
-
-      // Auto focus next input
-      if (value && index < 5) {
-        document.getElementById(`otp-${index + 1}`)?.focus()
-      }
-    }
-  }
-
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault()
     if (!formData.email || !formData.password) {
       setError('Please fill in all fields')
       return
     }
 
-    // Mock login
-    const mockUser = {
-      email: formData.email,
-      role: formData.role,
-      name: formData.email.split('@')[0],
-      tier: 'Gold',
-      loggedIn: true
+    setSubmitting(true)
+    setError('')
+    const { error: err } = await signIn(formData.email, formData.password)
+    setSubmitting(false)
+
+    if (err) {
+      setError(err.message)
+      return
     }
 
-    localStorage.setItem('ixon_user', JSON.stringify(mockUser))
     setSuccess('Login successful!')
-
-    setTimeout(() => {
-      // Redirect based on role
-      if (formData.role === 'admin') {
-        navigate('/admin')
-      } else if (formData.role === 'coach') {
-        navigate('/coach')
-      } else {
-        navigate('/dashboard')
-      }
-    }, 1000)
+    // AuthContext will update, redirect handled by the check above on re-render
   }
 
-  const handleRegister = (e) => {
+  const handleRegister = async (e) => {
     e.preventDefault()
-    if (!formData.name || !formData.email || !formData.phone || !formData.password) {
+    if (!formData.name || !formData.email || !formData.password) {
       setError('Please fill in all fields')
       return
     }
@@ -79,42 +71,37 @@ export default function Auth() {
       return
     }
 
-    // Show OTP verification
-    setMode('otp')
-    setSuccess('OTP sent to ' + formData.phone)
-  }
+    setSubmitting(true)
+    setError('')
+    const { error: err } = await signUp(formData.email, formData.password, {
+      nama_asli: formData.name,
+      phone: formData.phone,
+    })
+    setSubmitting(false)
 
-  const handleVerifyOtp = (e) => {
-    e.preventDefault()
-    const otpCode = otp.join('')
-
-    if (otpCode.length !== 6) {
-      setError('Please enter complete OTP')
+    if (err) {
+      setError(err.message)
       return
     }
 
-    // Mock OTP verification (accept any 6 digits)
-    const mockUser = {
-      email: formData.email,
-      name: formData.name,
-      phone: formData.phone,
-      role: 'user',
-      tier: 'Free',
-      loggedIn: true
-    }
-
-    localStorage.setItem('ixon_user', JSON.stringify(mockUser))
-    setSuccess('Account created successfully!')
-
-    setTimeout(() => {
-      navigate('/dashboard')
-    }, 1000)
+    setSuccess('Account created! Redirecting...')
+    // The auth state change listener will pick up the session
+    // and redirect via the user/profile check above
   }
 
-  const handleForgotPassword = (e) => {
+  const handleForgotPassword = async (e) => {
     e.preventDefault()
     if (!formData.email) {
       setError('Please enter your email')
+      return
+    }
+
+    setSubmitting(true)
+    const { error: err } = await resetPassword(formData.email)
+    setSubmitting(false)
+
+    if (err) {
+      setError(err.message)
       return
     }
 
@@ -122,7 +109,7 @@ export default function Auth() {
     setTimeout(() => {
       setMode('login')
       setSuccess('')
-    }, 2000)
+    }, 3000)
   }
 
   return (
@@ -152,7 +139,6 @@ export default function Auth() {
             <p className="font-exo" style={{ fontSize: 13, color: '#8888a8' }}>
               {mode === 'login' && 'Welcome back, player'}
               {mode === 'register' && 'Mulai perjalananmu'}
-              {mode === 'otp' && 'Verify your account'}
               {mode === 'forgot' && 'Reset your password'}
             </p>
           </div>
@@ -177,29 +163,6 @@ export default function Auth() {
           {/* Login Form */}
           {mode === 'login' && (
             <form onSubmit={handleLogin}>
-              {/* Role Selection */}
-              <div style={{ marginBottom: 16 }}>
-                <label className="font-rajdhani" style={{ fontSize: 11, color: '#8888a8', textTransform: 'uppercase', display: 'block', marginBottom: 8 }}>Login As</label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
-                  {['user', 'coach', 'admin'].map(role => (
-                    <button
-                      key={role}
-                      type="button"
-                      onClick={() => setFormData({ ...formData, role })}
-                      className="font-rajdhani"
-                      style={{
-                        padding: '10px', borderRadius: 8, border: formData.role === role ? '1px solid #00f0ff' : '1px solid rgba(255,255,255,0.1)',
-                        background: formData.role === role ? 'rgba(0,240,255,0.1)' : '#12121a',
-                        color: formData.role === role ? '#00f0ff' : '#8888a8',
-                        fontSize: 12, fontWeight: 700, textTransform: 'uppercase', cursor: 'pointer', transition: 'all 0.2s'
-                      }}
-                    >
-                      {role}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
               <div style={{ marginBottom: 14 }}>
                 <label className="font-rajdhani" style={{ fontSize: 11, color: '#8888a8', textTransform: 'uppercase', display: 'block', marginBottom: 6 }}>Email</label>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '11px 14px', borderRadius: 8, border: '1px solid rgba(0,240,255,0.15)', background: '#12121a' }}>
@@ -242,17 +205,19 @@ export default function Auth() {
                 Forgot password?
               </button>
 
-              <button type="submit" className="font-rajdhani" style={{
-                width: '100%', padding: '13px', borderRadius: 8, border: 'none', cursor: 'pointer',
+              <button type="submit" disabled={submitting} className="font-rajdhani" style={{
+                width: '100%', padding: '13px', borderRadius: 8, border: 'none', cursor: submitting ? 'wait' : 'pointer',
                 background: 'linear-gradient(135deg, #00f0ff, #0088cc)', color: '#000',
                 fontSize: 14, fontWeight: 700, textTransform: 'uppercase', marginBottom: 16,
+                opacity: submitting ? 0.7 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
               }}>
+                {submitting && <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} />}
                 Login
               </button>
 
               <p className="font-exo" style={{ textAlign: 'center', fontSize: 12, color: '#8888a8' }}>
                 Belum punya akun?{' '}
-                <button type="button" onClick={() => setMode('register')}
+                <button type="button" onClick={() => { setMode('register'); setError(''); setSuccess('') }}
                   style={{ background: 'none', border: 'none', color: '#00f0ff', cursor: 'pointer', fontFamily: 'Exo 2', fontSize: 12, fontWeight: 600 }}>
                   Register
                 </button>
@@ -294,7 +259,7 @@ export default function Auth() {
               </div>
 
               <div style={{ marginBottom: 12 }}>
-                <label className="font-rajdhani" style={{ fontSize: 11, color: '#8888a8', textTransform: 'uppercase', display: 'block', marginBottom: 6 }}>No. HP (untuk OTP)</label>
+                <label className="font-rajdhani" style={{ fontSize: 11, color: '#8888a8', textTransform: 'uppercase', display: 'block', marginBottom: 6 }}>No. HP</label>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '11px 14px', borderRadius: 8, border: '1px solid rgba(0,240,255,0.15)', background: '#12121a' }}>
                   <Phone size={16} color="#555570" />
                   <input
@@ -326,67 +291,23 @@ export default function Auth() {
                 </div>
               </div>
 
-              <button type="submit" className="font-rajdhani" style={{
-                width: '100%', padding: '13px', borderRadius: 8, border: 'none', cursor: 'pointer',
+              <button type="submit" disabled={submitting} className="font-rajdhani" style={{
+                width: '100%', padding: '13px', borderRadius: 8, border: 'none', cursor: submitting ? 'wait' : 'pointer',
                 background: 'linear-gradient(135deg, #00f0ff, #0088cc)', color: '#000',
                 fontSize: 14, fontWeight: 700, textTransform: 'uppercase', marginBottom: 16,
+                opacity: submitting ? 0.7 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
               }}>
+                {submitting && <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} />}
                 Register
               </button>
 
               <p className="font-exo" style={{ textAlign: 'center', fontSize: 12, color: '#8888a8' }}>
                 Sudah punya akun?{' '}
-                <button type="button" onClick={() => setMode('login')}
+                <button type="button" onClick={() => { setMode('login'); setError(''); setSuccess('') }}
                   style={{ background: 'none', border: 'none', color: '#00f0ff', cursor: 'pointer', fontFamily: 'Exo 2', fontSize: 12, fontWeight: 600 }}>
                   Login
                 </button>
               </p>
-            </form>
-          )}
-
-          {/* OTP Verification */}
-          {mode === 'otp' && (
-            <form onSubmit={handleVerifyOtp}>
-              <p className="font-exo" style={{ textAlign: 'center', fontSize: 13, color: '#8888a8', marginBottom: 24 }}>
-                Enter the 6-digit code sent to<br />
-                <strong style={{ color: '#00f0ff' }}>{formData.phone}</strong>
-              </p>
-
-              <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginBottom: 24 }}>
-                {otp.map((digit, index) => (
-                  <input
-                    key={index}
-                    id={`otp-${index}`}
-                    type="text"
-                    maxLength="1"
-                    value={digit}
-                    onChange={(e) => handleOtpChange(index, e.target.value)}
-                    className="font-orbitron"
-                    style={{
-                      width: 48, height: 56, textAlign: 'center', fontSize: 20, fontWeight: 700,
-                      borderRadius: 8, border: '1px solid rgba(0,240,255,0.3)',
-                      background: '#12121a', color: '#00f0ff', outline: 'none'
-                    }}
-                  />
-                ))}
-              </div>
-
-              <button type="submit" className="font-rajdhani" style={{
-                width: '100%', padding: '13px', borderRadius: 8, border: 'none', cursor: 'pointer',
-                background: 'linear-gradient(135deg, #00f0ff, #0088cc)', color: '#000',
-                fontSize: 14, fontWeight: 700, textTransform: 'uppercase', marginBottom: 12,
-              }}>
-                Verify OTP
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setSuccess('OTP resent!')}
-                className="font-exo"
-                style={{ width: '100%', background: 'none', border: 'none', color: '#00f0ff', cursor: 'pointer', fontSize: 12 }}
-              >
-                Resend OTP
-              </button>
             </form>
           )}
 
@@ -412,17 +333,19 @@ export default function Auth() {
                 </div>
               </div>
 
-              <button type="submit" className="font-rajdhani" style={{
-                width: '100%', padding: '13px', borderRadius: 8, border: 'none', cursor: 'pointer',
+              <button type="submit" disabled={submitting} className="font-rajdhani" style={{
+                width: '100%', padding: '13px', borderRadius: 8, border: 'none', cursor: submitting ? 'wait' : 'pointer',
                 background: 'linear-gradient(135deg, #00f0ff, #0088cc)', color: '#000',
                 fontSize: 14, fontWeight: 700, textTransform: 'uppercase', marginBottom: 16,
+                opacity: submitting ? 0.7 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
               }}>
+                {submitting && <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} />}
                 Send Reset Link
               </button>
 
               <button
                 type="button"
-                onClick={() => setMode('login')}
+                onClick={() => { setMode('login'); setError(''); setSuccess('') }}
                 className="font-exo"
                 style={{ width: '100%', background: 'none', border: 'none', color: '#8888a8', cursor: 'pointer', fontSize: 12 }}
               >

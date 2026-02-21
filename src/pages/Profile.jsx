@@ -1,9 +1,10 @@
 import { useRef } from 'react'
 import { motion, useInView } from 'framer-motion'
 import {
-  Award, Shield, Star, TrendingUp, Gamepad2, Clock,
-  Target, Flame, Eye, Calendar, MapPin, ChevronRight
+  Award, TrendingUp, Gamepad2,
+  Target, Flame, Eye, Calendar, MapPin, BookOpen
 } from 'lucide-react'
+import { useAuth } from '../contexts/AuthContext'
 
 function Anim({ children, delay = 0 }) {
   const ref = useRef(null)
@@ -15,15 +16,16 @@ function Anim({ children, delay = 0 }) {
   )
 }
 
+// Badges still mock (future phase)
 const badges = [
-  { name: 'First Blood', desc: 'Selesaikan review pertama', rarity: 'common', icon: '⚔️', unlocked: true },
-  { name: 'Scholar', desc: '10 modul selesai', rarity: 'common', icon: '📚', unlocked: true },
-  { name: 'Streak Master', desc: '7 hari berturut-turut', rarity: 'rare', icon: '🔥', unlocked: true },
-  { name: 'Community Voice', desc: '50 post di forum', rarity: 'rare', icon: '💬', unlocked: true },
-  { name: 'Coach Favorite', desc: 'Rating 5★ dari coach', rarity: 'epic', icon: '⭐', unlocked: true },
-  { name: 'Rising Star', desc: 'Top 50 Leaderboard', rarity: 'epic', icon: '🌟', unlocked: true },
-  { name: 'The Prodigy', desc: 'Talent Score 80+', rarity: 'legendary', icon: '👑', unlocked: false },
-  { name: 'Trial Ready', desc: 'Diundang trial tim pro', rarity: 'legendary', icon: '🏆', unlocked: false },
+  { name: 'First Blood', desc: 'Selesaikan review pertama', rarity: 'common', icon: '\u2694\uFE0F', unlocked: true },
+  { name: 'Scholar', desc: '10 modul selesai', rarity: 'common', icon: '\u{1F4DA}', unlocked: true },
+  { name: 'Streak Master', desc: '7 hari berturut-turut', rarity: 'rare', icon: '\u{1F525}', unlocked: true },
+  { name: 'Community Voice', desc: '50 post di forum', rarity: 'rare', icon: '\u{1F4AC}', unlocked: true },
+  { name: 'Coach Favorite', desc: 'Rating 5\u2605 dari coach', rarity: 'epic', icon: '\u2B50', unlocked: true },
+  { name: 'Rising Star', desc: 'Top 50 Leaderboard', rarity: 'epic', icon: '\u{1F31F}', unlocked: true },
+  { name: 'The Prodigy', desc: 'Talent Score 80+', rarity: 'legendary', icon: '\u{1F451}', unlocked: false },
+  { name: 'Trial Ready', desc: 'Diundang trial tim pro', rarity: 'legendary', icon: '\u{1F3C6}', unlocked: false },
 ]
 
 const rarityColors = {
@@ -33,15 +35,57 @@ const rarityColors = {
   legendary: { border: '#ffd700', bg: 'rgba(255,215,0,0.08)', glow: '0 0 15px rgba(255,215,0,0.3)' },
 }
 
-const skillRadar = [
-  { label: 'Macro', value: 78 },
-  { label: 'Micro', value: 65 },
-  { label: 'Farming', value: 82 },
-  { label: 'Teamfight', value: 70 },
-  { label: 'Map Awareness', value: 75 },
-]
+const roleLabels = {
+  jungler: 'Jungler Main',
+  exp: 'EXP Lane Main',
+  mid: 'Mid Lane Main',
+  gold: 'Gold Lane Main',
+  roamer: 'Roamer Main',
+}
+
+const rankLabels = {
+  warrior: 'Warrior - Master',
+  gm: 'Grandmaster - Epic',
+  legend: 'Legend',
+  mythic: 'Mythic+',
+}
 
 export default function Profile() {
+  const { profile, tier, user } = useAuth()
+
+  const nickname = profile?.nickname || 'Player'
+  const talentScore = profile?.talent_score || 0
+  const skillScore = profile?.skill_score || 0
+  const mindsetScore = profile?.mindset_score || 0
+  const commitmentScore = profile?.commitment_score || 0
+  const macroScore = profile?.macro_score || 0
+  const microScore = profile?.micro_score || 0
+  const farmingScore = profile?.farming_score || 0
+  const teamfightScore = profile?.teamfight_score || 0
+  const mapAwarenessScore = profile?.map_awareness_score || 0
+  const streak = profile?.streak_days || 0
+  const location = profile?.location || '-'
+  const gameRole = roleLabels[profile?.game_role] || profile?.game_role || '-'
+  const gameRank = rankLabels[profile?.game_rank] || profile?.game_rank || '-'
+  const joinDate = profile?.created_at ? new Date(profile.created_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '-'
+  const initial = nickname.charAt(0).toUpperCase()
+
+  const tierColors = {
+    Platinum: { bg: 'rgba(0,240,255,0.15)', color: '#00f0ff', border: 'rgba(0,240,255,0.3)' },
+    Gold: { bg: 'rgba(255,215,0,0.15)', color: '#ffd700', border: 'rgba(255,215,0,0.3)' },
+    Silver: { bg: 'rgba(192,192,192,0.15)', color: '#c0c0c0', border: 'rgba(192,192,192,0.3)' },
+    Free: { bg: 'rgba(136,136,136,0.15)', color: '#888', border: 'rgba(136,136,136,0.3)' },
+  }
+  const tc = tierColors[tier] || tierColors.Free
+
+  const skillRadar = [
+    { label: 'Macro', value: macroScore },
+    { label: 'Micro', value: microScore },
+    { label: 'Farming', value: farmingScore },
+    { label: 'Teamfight', value: teamfightScore },
+    { label: 'Map Awareness', value: mapAwarenessScore },
+  ]
+
   return (
     <div style={{ minHeight: '100vh', paddingTop: 80, paddingBottom: 40, maxWidth: 900, margin: '0 auto', padding: '80px 16px 40px' }}>
       {/* Profile Header */}
@@ -54,32 +98,32 @@ export default function Profile() {
             fontSize: 32, fontWeight: 900, fontFamily: 'Orbitron, monospace',
             color: '#000', flexShrink: 0,
           }}>
-            P
+            {initial}
           </div>
           <div style={{ flex: 1, minWidth: 200 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-              <h1 className="font-orbitron" style={{ fontSize: 22, fontWeight: 800 }}>ProdigyX</h1>
+              <h1 className="font-orbitron" style={{ fontSize: 22, fontWeight: 800 }}>{nickname}</h1>
               <span style={{
                 padding: '2px 8px', borderRadius: 4, fontSize: 10,
                 fontFamily: 'Rajdhani, sans-serif', fontWeight: 700,
-                background: 'rgba(255,215,0,0.15)', color: '#ffd700', border: '1px solid rgba(255,215,0,0.3)',
+                background: tc.bg, color: tc.color, border: `1px solid ${tc.border}`,
                 textTransform: 'uppercase',
-              }}>Gold</span>
+              }}>{tier}</span>
             </div>
             <p className="font-exo" style={{ fontSize: 13, color: '#8888a8', marginBottom: 8 }}>
-              Jungler Main · Mythical Glory · IXON Academy Member since Jan 2025
+              {gameRole} · {gameRank} · IXON Academy Member
             </p>
             <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
               <span className="font-exo" style={{ fontSize: 12, color: '#555570', display: 'flex', alignItems: 'center', gap: 4 }}>
-                <MapPin size={12} /> Jakarta, ID
+                <MapPin size={12} /> {location}
               </span>
               <span className="font-exo" style={{ fontSize: 12, color: '#555570', display: 'flex', alignItems: 'center', gap: 4 }}>
-                <Calendar size={12} /> Joined Jan 2025
+                <Calendar size={12} /> Joined {joinDate}
               </span>
             </div>
           </div>
           <div style={{ textAlign: 'center' }}>
-            <div className="font-orbitron" style={{ fontSize: 36, fontWeight: 900, color: '#00f0ff' }}>72</div>
+            <div className="font-orbitron" style={{ fontSize: 36, fontWeight: 900, color: '#00f0ff' }}>{talentScore}</div>
             <div className="font-rajdhani" style={{ fontSize: 11, color: '#8888a8', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Talent Score</div>
           </div>
         </div>
@@ -93,9 +137,9 @@ export default function Profile() {
           </h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {[
-              { label: 'Skill (40%)', value: 75, color: '#00f0ff' },
-              { label: 'Mindset (30%)', value: 68, color: '#a855f7' },
-              { label: 'Commitment (30%)', value: 72, color: '#22c55e' },
+              { label: 'Skill (40%)', value: skillScore, color: '#00f0ff' },
+              { label: 'Mindset (30%)', value: mindsetScore, color: '#a855f7' },
+              { label: 'Commitment (30%)', value: commitmentScore, color: '#22c55e' },
             ].map((s, i) => (
               <div key={i}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
@@ -194,10 +238,10 @@ export default function Profile() {
       <Anim delay={0.25}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10 }}>
           {[
-            { label: 'Modul Selesai', value: '23', icon: BookOpen, color: '#00f0ff' },
-            { label: 'Review Diterima', value: '8', icon: Target, color: '#ff2d55' },
-            { label: 'Post Komunitas', value: '47', icon: Eye, color: '#a855f7' },
-            { label: 'Login Streak', value: '7 hari', icon: Flame, color: '#ffd700' },
+            { label: 'Modul Selesai', value: '0', icon: BookOpen, color: '#00f0ff' },
+            { label: 'Review Diterima', value: '0', icon: Target, color: '#ff2d55' },
+            { label: 'Post Komunitas', value: '0', icon: Eye, color: '#a855f7' },
+            { label: 'Login Streak', value: `${streak} hari`, icon: Flame, color: '#ffd700' },
           ].map((s, i) => (
             <div key={i} className="ix-card" style={{ padding: 14, textAlign: 'center' }}>
               <s.icon size={18} color={s.color} style={{ marginBottom: 4 }} />

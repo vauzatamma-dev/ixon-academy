@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Routes, Route } from 'react-router-dom'
 import Bumper from './components/Bumper'
 import Navbar from './components/Navbar'
+import ProtectedRoute from './components/ProtectedRoute'
 import LandingPage from './pages/LandingPage'
 import Dashboard from './pages/Dashboard'
 import Profile from './pages/Profile'
@@ -29,30 +30,36 @@ export default function App() {
 
       {!showBumper && (
         <Routes>
+          {/* Public routes */}
           <Route path="/login" element={<Auth />} />
           <Route path="/onboarding" element={<Onboarding />} />
           <Route path="/*" element={
             <>
               <Navbar />
               <Routes>
+                {/* Public */}
                 <Route path="/" element={<LandingPage />} />
-                <Route path="/dashboard" element={<Dashboard />} />
-                <Route path="/profile" element={<Profile />} />
-                <Route path="/leaderboard" element={<Leaderboard />} />
                 <Route path="/courses" element={<Courses />} />
-                <Route path="/courses/:courseId" element={<CourseDetail />} />
-                <Route path="/learn/:courseId/:lessonId" element={<LearningInterface />} />
-                <Route path="/community" element={<Community />} />
-                <Route path="/evaluation" element={<Evaluation />} />
-                <Route path="/events" element={<Events />} />
-                <Route path="/scouting" element={<Scouting />} />
                 <Route path="/pricing" element={<Pricing />} />
-                <Route path="/checkout" element={<Checkout />} />
-                <Route path="/payment-success" element={<PaymentSuccess />} />
-                <Route path="/billing" element={<Billing />} />
-                <Route path="/coach" element={<CoachDashboard />} />
-                <Route path="/admin" element={<AdminDashboard />} />
-                <Route path="/notifications" element={<Notifications />} />
+
+                {/* Protected: any authenticated user */}
+                <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+                <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+                <Route path="/leaderboard" element={<ProtectedRoute><Leaderboard /></ProtectedRoute>} />
+                <Route path="/courses/:courseId" element={<ProtectedRoute><CourseDetail /></ProtectedRoute>} />
+                <Route path="/learn/:courseId/:lessonId" element={<ProtectedRoute><LearningInterface /></ProtectedRoute>} />
+                <Route path="/community" element={<ProtectedRoute><Community /></ProtectedRoute>} />
+                <Route path="/evaluation" element={<ProtectedRoute><Evaluation /></ProtectedRoute>} />
+                <Route path="/events" element={<ProtectedRoute><Events /></ProtectedRoute>} />
+                <Route path="/scouting" element={<ProtectedRoute><Scouting /></ProtectedRoute>} />
+                <Route path="/checkout" element={<ProtectedRoute><Checkout /></ProtectedRoute>} />
+                <Route path="/payment-success" element={<ProtectedRoute><PaymentSuccess /></ProtectedRoute>} />
+                <Route path="/billing" element={<ProtectedRoute><Billing /></ProtectedRoute>} />
+                <Route path="/notifications" element={<ProtectedRoute><Notifications /></ProtectedRoute>} />
+
+                {/* Protected: role-based */}
+                <Route path="/coach" element={<ProtectedRoute roles={['coach', 'admin']}><CoachDashboard /></ProtectedRoute>} />
+                <Route path="/admin" element={<ProtectedRoute roles={['admin']}><AdminDashboard /></ProtectedRoute>} />
               </Routes>
             </>
           } />

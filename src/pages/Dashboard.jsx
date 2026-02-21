@@ -5,6 +5,7 @@ import {
   Zap, Target, BookOpen, Trophy, TrendingUp, Clock,
   ChevronRight, Flame, Star, Award, Play, CheckCircle2
 } from 'lucide-react'
+import { useAuth } from '../contexts/AuthContext'
 
 function Anim({ children, delay = 0 }) {
   const ref = useRef(null)
@@ -16,6 +17,7 @@ function Anim({ children, delay = 0 }) {
   )
 }
 
+// Still mock (future phase)
 const dailyMissions = [
   { title: 'Selesaikan 1 Modul LMS', xp: 50, icon: BookOpen, done: true },
   { title: 'Post di Komunitas', xp: 30, icon: Target, done: true },
@@ -31,11 +33,14 @@ const recentActivity = [
 ]
 
 export default function Dashboard() {
-  const talentScore = 72
-  const level = 14
-  const xpCurrent = 340
-  const xpNext = 500
-  const streak = 7
+  const { profile } = useAuth()
+
+  const nickname = profile?.nickname || 'Player'
+  const talentScore = profile?.talent_score || 0
+  const level = profile?.level || 1
+  const xp = profile?.xp || 0
+  const streak = profile?.streak_days || 0
+  const xpNext = level * 100 // simple formula: each level needs level*100 XP
 
   return (
     <div style={{ minHeight: '100vh', paddingTop: 80, paddingBottom: 40, maxWidth: 1000, margin: '0 auto', padding: '80px 16px 40px' }}>
@@ -43,7 +48,7 @@ export default function Dashboard() {
       <Anim>
         <div style={{ marginBottom: 28 }}>
           <h1 className="font-rajdhani" style={{ fontSize: 28, fontWeight: 700 }}>
-            Welcome back, <span style={{ color: '#00f0ff' }}>ProdigyX</span> 👋
+            Welcome back, <span style={{ color: '#00f0ff' }}>{nickname}</span>
           </h1>
           <p className="font-exo" style={{ fontSize: 14, color: '#8888a8' }}>
             Keep grinding — kamu di jalur yang benar.
@@ -58,7 +63,7 @@ export default function Dashboard() {
             { label: 'Talent Score', value: talentScore, icon: TrendingUp, color: '#00f0ff', suffix: '/100' },
             { label: 'Level', value: level, icon: Award, color: '#ffd700', suffix: '' },
             { label: 'Streak', value: `${streak} hari`, icon: Flame, color: '#ff2d55', suffix: '' },
-            { label: 'Rank', value: '#47', icon: Trophy, color: '#a855f7', suffix: '' },
+            { label: 'Rank', value: '-', icon: Trophy, color: '#a855f7', suffix: '' },
           ].map((s, i) => (
             <div key={i} className="ix-card" style={{ padding: 16, textAlign: 'center' }}>
               <s.icon size={20} color={s.color} style={{ marginBottom: 6 }} />
@@ -81,13 +86,13 @@ export default function Dashboard() {
               Level {level} Progress
             </span>
             <span className="font-exo" style={{ fontSize: 12, color: '#8888a8' }}>
-              {xpCurrent}/{xpNext} XP
+              {xp}/{xpNext} XP
             </span>
           </div>
           <div style={{ height: 8, borderRadius: 4, background: '#1a1a2e', overflow: 'hidden' }}>
             <motion.div
               initial={{ width: 0 }}
-              animate={{ width: `${(xpCurrent / xpNext) * 100}%` }}
+              animate={{ width: `${xpNext > 0 ? (xp / xpNext) * 100 : 0}%` }}
               transition={{ duration: 1, delay: 0.5 }}
               style={{ height: '100%', borderRadius: 4, background: 'linear-gradient(90deg, #00f0ff, #0088cc)' }}
             />
@@ -149,7 +154,7 @@ export default function Dashboard() {
           {[
             { label: 'Lanjut Belajar', desc: 'Jungle Pathing Lv.3', path: '/courses', icon: BookOpen, color: '#00f0ff' },
             { label: 'Submit Gameplay', desc: '2 review tersisa', path: '/evaluation', icon: Target, color: '#ff2d55' },
-            { label: 'Lihat Rank', desc: 'Naik 5 posisi!', path: '/leaderboard', icon: Trophy, color: '#ffd700' },
+            { label: 'Lihat Rank', desc: 'Check leaderboard', path: '/leaderboard', icon: Trophy, color: '#ffd700' },
           ].map((q, i) => (
             <Link key={i} to={q.path} style={{ textDecoration: 'none' }}>
               <div className="ix-card" style={{

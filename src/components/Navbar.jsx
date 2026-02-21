@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Home, BookOpen, Users, Target, Trophy, UserCircle,
   Bell, Crown, Menu, X, ChevronRight, Gamepad2, BarChart3, LogOut
 } from 'lucide-react'
+import { useAuth } from '../contexts/AuthContext'
 
 const navItems = [
   { path: '/', label: 'Home', icon: Home },
@@ -19,22 +20,15 @@ const navItems = [
 export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [showLogout, setShowLogout] = useState(false)
-  const [user, setUser] = useState(null)
   const location = useLocation()
   const navigate = useNavigate()
+  const { user, profile, tier, signOut } = useAuth()
 
-  useEffect(() => {
-    // Check if user is logged in
-    const userData = localStorage.getItem('ixon_user')
-    if (userData) {
-      setUser(JSON.parse(userData))
-    }
-  }, [location])
+  const displayName = profile?.nickname || profile?.nama_asli || user?.email?.split('@')[0] || 'User'
 
-  const handleLogout = () => {
-    localStorage.removeItem('ixon_user')
-    setUser(null)
+  const handleLogout = async () => {
     setShowLogout(false)
+    await signOut()
     navigate('/login')
   }
 
@@ -142,18 +136,18 @@ export default function Navbar() {
               gap: '4px',
               padding: '4px 10px',
               borderRadius: '6px',
-              background: user.tier === 'Platinum' ? 'rgba(0, 240, 255, 0.1)' : user.tier === 'Gold' ? 'rgba(255, 215, 0, 0.1)' : user.tier === 'Silver' ? 'rgba(192, 192, 192, 0.1)' : 'rgba(136, 136, 136, 0.1)',
-              border: user.tier === 'Platinum' ? '1px solid rgba(0, 240, 255, 0.3)' : user.tier === 'Gold' ? '1px solid rgba(255, 215, 0, 0.3)' : user.tier === 'Silver' ? '1px solid rgba(192, 192, 192, 0.3)' : '1px solid rgba(136, 136, 136, 0.3)',
+              background: tier === 'Platinum' ? 'rgba(0, 240, 255, 0.1)' : tier === 'Gold' ? 'rgba(255, 215, 0, 0.1)' : tier === 'Silver' ? 'rgba(192, 192, 192, 0.1)' : 'rgba(136, 136, 136, 0.1)',
+              border: tier === 'Platinum' ? '1px solid rgba(0, 240, 255, 0.3)' : tier === 'Gold' ? '1px solid rgba(255, 215, 0, 0.3)' : tier === 'Silver' ? '1px solid rgba(192, 192, 192, 0.3)' : '1px solid rgba(136, 136, 136, 0.3)',
               textDecoration: 'none',
               fontSize: '11px',
               fontFamily: 'Rajdhani, sans-serif',
               fontWeight: 700,
-              color: user.tier === 'Platinum' ? '#00f0ff' : user.tier === 'Gold' ? '#ffd700' : user.tier === 'Silver' ? '#c0c0c0' : '#888',
+              color: tier === 'Platinum' ? '#00f0ff' : tier === 'Gold' ? '#ffd700' : tier === 'Silver' ? '#c0c0c0' : '#888',
               textTransform: 'uppercase',
               letterSpacing: '0.1em',
             }}>
               <Crown size={12} />
-              {user.tier}
+              {tier}
             </Link>
           )}
 
@@ -177,7 +171,7 @@ export default function Navbar() {
                   }}
                 >
                   <div style={{ padding: '8px 12px', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                    <div className="font-rajdhani" style={{ fontSize: 13, fontWeight: 700 }}>{user.name || 'User'}</div>
+                    <div className="font-rajdhani" style={{ fontSize: 13, fontWeight: 700 }}>{displayName}</div>
                     <div className="font-exo" style={{ fontSize: 11, color: '#555570' }}>{user.email}</div>
                   </div>
                   <Link
